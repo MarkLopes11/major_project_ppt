@@ -1,0 +1,1151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IoT CO₂ Monitoring — IMTA Aquaculture</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:ital,wght@0,300;0,400;0,600;1,300&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0a0f0d;
+      --surface: #111a14;
+      --surface2: #182219;
+      --border: #1e3022;
+      --accent: #3bff7a;
+      --accent2: #00c4ff;
+      --accent3: #ffe066;
+      --text: #d4ead8;
+      --text-muted: #6a8a6e;
+      --mono: 'Space Mono', monospace;
+      --sans: 'DM Sans', sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 16px;
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    /* ── NOISE OVERLAY ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 9999;
+      opacity: 0.5;
+    }
+
+    /* ── HERO ── */
+    .hero {
+      position: relative;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 4rem 2rem 6rem;
+      text-align: center;
+      overflow: hidden;
+    }
+
+    .hero-grid {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(var(--border) 1px, transparent 1px),
+        linear-gradient(90deg, var(--border) 1px, transparent 1px);
+      background-size: 60px 60px;
+      opacity: 0.5;
+      mask-image: radial-gradient(ellipse 80% 60% at 50% 50%, black 40%, transparent 100%);
+    }
+
+    .hero-glow {
+      position: absolute;
+      width: 600px;
+      height: 600px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(59,255,122,0.07) 0%, transparent 70%);
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--accent);
+      border: 1px solid var(--accent);
+      padding: 0.35rem 0.9rem;
+      border-radius: 2px;
+      margin-bottom: 2rem;
+      opacity: 0;
+      animation: fadeUp 0.6s ease forwards 0.2s;
+    }
+
+    .badge::before {
+      content: '';
+      width: 6px; height: 6px;
+      background: var(--accent);
+      border-radius: 50%;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    h1 {
+      font-family: var(--mono);
+      font-size: clamp(2rem, 5vw, 3.8rem);
+      font-weight: 700;
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+      color: #fff;
+      max-width: 800px;
+      opacity: 0;
+      animation: fadeUp 0.7s ease forwards 0.4s;
+    }
+
+    h1 span { color: var(--accent); }
+
+    .hero-sub {
+      margin-top: 1.5rem;
+      font-size: 1rem;
+      color: var(--text-muted);
+      max-width: 560px;
+      font-weight: 300;
+      font-style: italic;
+      opacity: 0;
+      animation: fadeUp 0.7s ease forwards 0.6s;
+    }
+
+    .hero-authors {
+      margin-top: 2.5rem;
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      letter-spacing: 0.08em;
+      opacity: 0;
+      animation: fadeUp 0.7s ease forwards 0.8s;
+    }
+
+    .hero-authors strong { color: var(--accent2); }
+
+    .scroll-hint {
+      position: absolute;
+      bottom: 2rem;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.5rem;
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      color: var(--text-muted);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      opacity: 0;
+      animation: fadeUp 0.7s ease forwards 1.2s;
+    }
+
+    .scroll-hint .line {
+      width: 1px;
+      height: 40px;
+      background: linear-gradient(var(--accent), transparent);
+      animation: scrollLine 1.8s ease-in-out infinite;
+    }
+
+    @keyframes scrollLine {
+      0% { transform: scaleY(0); transform-origin: top; }
+      50% { transform: scaleY(1); transform-origin: top; }
+      50.01% { transform: scaleY(1); transform-origin: bottom; }
+      100% { transform: scaleY(0); transform-origin: bottom; }
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── LAYOUT ── */
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 0 2rem;
+    }
+
+    section {
+      padding: 5rem 2rem;
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+
+    .section-label {
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 0.75rem;
+    }
+
+    h2 {
+      font-family: var(--mono);
+      font-size: clamp(1.4rem, 3vw, 2rem);
+      color: #fff;
+      font-weight: 700;
+      margin-bottom: 1rem;
+    }
+
+    h2 em {
+      color: var(--accent);
+      font-style: normal;
+    }
+
+    .divider {
+      width: 100%;
+      height: 1px;
+      background: linear-gradient(90deg, var(--border) 0%, var(--accent) 40%, var(--border) 100%);
+      margin: 0 auto 5rem;
+      opacity: 0.6;
+    }
+
+    /* ── ABSTRACT ── */
+    .abstract-box {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      padding: 2.5rem;
+      position: relative;
+      border-radius: 2px;
+    }
+
+    .abstract-box::before {
+      content: 'ABSTRACT';
+      font-family: var(--mono);
+      font-size: 0.6rem;
+      letter-spacing: 0.2em;
+      color: var(--accent);
+      position: absolute;
+      top: -0.6rem;
+      left: 1.5rem;
+      background: var(--surface);
+      padding: 0 0.5rem;
+    }
+
+    .abstract-box p {
+      font-weight: 300;
+      color: var(--text);
+      line-height: 1.8;
+      font-size: 0.95rem;
+    }
+
+    .abstract-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 1.5rem;
+    }
+
+    .tag {
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      padding: 0.25rem 0.6rem;
+      border-radius: 2px;
+      letter-spacing: 0.05em;
+      transition: border-color 0.2s, color 0.2s;
+    }
+
+    .tag:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* ── VIDEOS ── */
+    .video-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1.5rem;
+    }
+
+    .video-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+      transition: border-color 0.3s, transform 0.3s;
+      position: relative;
+    }
+
+    .video-card:hover {
+      border-color: var(--accent);
+      transform: translateY(-4px);
+    }
+
+    .video-card iframe {
+      width: 100%;
+      aspect-ratio: 16/9;
+      display: block;
+      background: #000;
+      border: none;
+    }
+
+    .video-info {
+      padding: 1rem 1.25rem 1.25rem;
+    }
+
+    .video-num {
+      font-family: var(--mono);
+      font-size: 0.6rem;
+      color: var(--accent);
+      letter-spacing: 0.15em;
+      margin-bottom: 0.4rem;
+    }
+
+    .video-info h3 {
+      font-family: var(--mono);
+      font-size: 0.85rem;
+      color: #fff;
+      font-weight: 700;
+    }
+
+    .video-info p {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-top: 0.3rem;
+      font-weight: 300;
+    }
+
+    /* ── PHOTOS ── */
+    .photo-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: auto auto;
+      gap: 1rem;
+    }
+
+    .photo-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+      position: relative;
+      transition: border-color 0.3s;
+      cursor: pointer;
+    }
+
+    .photo-card:hover { border-color: var(--accent2); }
+
+    .photo-card:first-child {
+      grid-row: 1 / 3;
+    }
+
+    .photo-card img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      min-height: 200px;
+      transition: transform 0.5s;
+    }
+
+    .photo-card:hover img { transform: scale(1.04); }
+
+    .photo-overlay {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: linear-gradient(transparent, rgba(0,0,0,0.85));
+      padding: 1.5rem 1rem 0.75rem;
+      transform: translateY(100%);
+      transition: transform 0.3s;
+    }
+
+    .photo-card:hover .photo-overlay { transform: translateY(0); }
+
+    .photo-overlay span {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      color: var(--accent2);
+      letter-spacing: 0.1em;
+    }
+
+    .photo-overlay p {
+      font-size: 0.8rem;
+      color: #fff;
+      margin-top: 0.25rem;
+    }
+
+    /* ── ESP CODE ── */
+    .code-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-bottom: none;
+      padding: 0.75rem 1.25rem;
+      border-radius: 2px 2px 0 0;
+    }
+
+    .code-header span {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      color: var(--accent);
+      letter-spacing: 0.1em;
+    }
+
+    .code-dots { display: flex; gap: 0.4rem; }
+    .code-dots i { width: 10px; height: 10px; border-radius: 50%; }
+    .code-dots i:nth-child(1) { background: #ff5f57; }
+    .code-dots i:nth-child(2) { background: #ffbd2e; }
+    .code-dots i:nth-child(3) { background: #28c840; }
+
+    .code-block {
+      background: #0d1512;
+      border: 1px solid var(--border);
+      border-radius: 0 0 2px 2px;
+      overflow: auto;
+      max-height: 480px;
+      padding: 1.5rem;
+    }
+
+    .code-block pre {
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      line-height: 1.7;
+      color: #8ecfa0;
+      white-space: pre;
+    }
+
+    .code-block .c-comment { color: #4a6e52; }
+    .code-block .c-keyword { color: var(--accent2); }
+    .code-block .c-string { color: var(--accent3); }
+    .code-block .c-num { color: #ff9f7a; }
+    .code-block .c-fn { color: var(--accent); }
+
+    /* ── STATS ── */
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 1rem;
+      margin-top: 3rem;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 1.5rem 1.25rem;
+      border-radius: 2px;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.3s;
+    }
+
+    .stat-card:hover { border-color: var(--accent); }
+
+    .stat-card::after {
+      content: '';
+      position: absolute;
+      bottom: 0; left: 0;
+      height: 2px;
+      width: 0;
+      background: var(--accent);
+      transition: width 0.5s ease;
+    }
+
+    .stat-card:hover::after { width: 100%; }
+
+    .stat-num {
+      font-family: var(--mono);
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--accent);
+      line-height: 1;
+    }
+
+    .stat-num sup {
+      font-size: 1rem;
+      color: var(--accent2);
+    }
+
+    .stat-label {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 0.5rem;
+      line-height: 1.4;
+    }
+
+    /* ── ARCHITECTURE ── */
+    .arch-layers {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      margin-top: 2rem;
+    }
+
+    .arch-layer {
+      display: flex;
+      align-items: stretch;
+      gap: 1rem;
+      opacity: 0;
+      transform: translateX(-20px);
+      transition: opacity 0.5s, transform 0.5s;
+    }
+
+    .arch-layer.visible {
+      opacity: 1;
+      transform: translateX(0);
+    }
+
+    .arch-num {
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      color: var(--accent);
+      writing-mode: vertical-lr;
+      letter-spacing: 0.1em;
+      padding: 0.5rem 0.75rem;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      min-width: 36px;
+      border-radius: 2px 0 0 2px;
+    }
+
+    .arch-content {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 1rem 1.5rem;
+      border-radius: 0 2px 2px 0;
+    }
+
+    .arch-content h4 {
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      color: #fff;
+      margin-bottom: 0.4rem;
+    }
+
+    .arch-content p {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      font-weight: 300;
+    }
+
+    .arch-icon {
+      font-size: 1.2rem;
+      margin-right: 0.5rem;
+    }
+
+    /* ── TEAM ── */
+    .team-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 1rem;
+      margin-top: 2rem;
+    }
+
+    .team-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 1.5rem 1rem 1.25rem;
+      border-radius: 2px;
+      text-align: center;
+      transition: border-color 0.3s, transform 0.3s;
+    }
+
+    .team-card:hover {
+      border-color: var(--accent2);
+      transform: translateY(-4px);
+    }
+
+    .team-avatar {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      background: var(--surface2);
+      border: 2px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 0.75rem;
+      font-family: var(--mono);
+      font-size: 1rem;
+      color: var(--accent2);
+      font-weight: 700;
+    }
+
+    .team-card h4 {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: #fff;
+      font-weight: 700;
+    }
+
+    .team-card p {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      margin-top: 0.25rem;
+    }
+
+    /* ── FOOTER ── */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 2rem;
+      text-align: center;
+    }
+
+    footer p {
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      color: var(--text-muted);
+      letter-spacing: 0.1em;
+    }
+
+    footer p span { color: var(--accent); }
+
+    /* ── NAV ── */
+    nav {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 100;
+      backdrop-filter: blur(12px);
+      background: rgba(10, 15, 13, 0.8);
+      border-bottom: 1px solid var(--border);
+      padding: 0.9rem 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .nav-logo {
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      color: var(--accent);
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      text-decoration: none;
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 2rem;
+      list-style: none;
+    }
+
+    .nav-links a {
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      color: var(--text-muted);
+      text-decoration: none;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      transition: color 0.2s;
+    }
+
+    .nav-links a:hover { color: var(--accent); }
+
+    /* ── LIGHTBOX ── */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.92);
+      z-index: 1000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+      cursor: zoom-out;
+    }
+
+    .lightbox.open { display: flex; }
+
+    .lightbox img {
+      max-width: 90vw;
+      max-height: 85vh;
+      object-fit: contain;
+      border: 1px solid var(--border);
+      border-radius: 2px;
+    }
+
+    .lightbox-close {
+      position: absolute;
+      top: 1.5rem;
+      right: 1.5rem;
+      font-family: var(--mono);
+      color: var(--text-muted);
+      font-size: 1rem;
+      cursor: pointer;
+      transition: color 0.2s;
+    }
+
+    .lightbox-close:hover { color: var(--accent); }
+
+    @media (max-width: 768px) {
+      .photo-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+      .photo-card:first-child { grid-row: auto; }
+      .nav-links { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <a class="nav-logo" href="#">CO₂ · IMTA · ESP32</a>
+  <ul class="nav-links">
+    <li><a href="#team">Team</a></li>
+    <li><a href="#about">About</a></li>
+    <li><a href="#demo">Field Demo</a></li>
+    <li><a href="#photos">Photos</a></li>
+    <li><a href="#code">Code</a></li>
+  </ul>
+</nav>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-grid"></div>
+  <div class="hero-glow"></div>
+  <div class="badge">Prakalp · 2025–26</div>
+  <h1>Data-Driven <span>CO₂</span> Monitoring in IoT-Based Shrimp–Seaweed IMTA</h1>
+  <p class="hero-sub">Continuous dissolved CO₂ sensing with ESP32, cloud logging, and ML-powered carbon accounting for aquaculture sustainability.</p>
+  <p class="hero-authors"><strong>Fr. CRCE, Mumbai</strong> &nbsp;·&nbsp; Dept. of Computer Engineering</p>
+  <div class="scroll-hint">
+    <div class="line"></div>
+    scroll
+  </div>
+</div>
+
+<!-- TEAM -->
+<section id="team">
+  <div class="section-label">01 — People</div>
+  <h2>The <em>team</em></h2>
+  <div class="team-grid">
+    <div class="team-card">
+      <div class="team-avatar">ML</div>
+      <h4>Mark Lopes</h4>
+    </div>
+    <div class="team-card">
+      <div class="team-avatar">AD</div>
+      <h4>Aryan Daripkar</h4>
+    </div>
+    <div class="team-card">
+      <div class="team-avatar">PK</div>
+      <h4>Pratyay Koley</h4>
+    </div>
+    <div class="team-card">
+      <div class="team-avatar">VL</div>
+      <h4>Vivian Ludrick</h4>
+    </div>
+  </div>
+  <p style="margin-top:2rem;font-size:0.8rem;color:var(--text-muted);font-weight:300;">
+    Department of Computer Engineering · Fr. Conceicao Rodrigues College of Engineering, Mumbai
+  </p>
+</section>
+
+
+<!-- ABOUT -->
+<section id="about">
+  <div class="section-label">02 — Research</div>
+  <h2>Why <em>continuous</em> monitoring matters</h2>
+  <div class="abstract-box" style="margin-top:1.5rem;">
+    <p>
+      Shrimp farming contributes roughly <strong>260 million tonnes</strong> of CO₂ equivalents annually. Integrated Multi-Trophic Aquaculture (IMTA) co-cultivates shrimp with seaweed so the waste gases shrimp produce become inputs for seaweed growth — a closed-loop that can reduce net carbon output by 10-30%. The problem is that most assessments still rely on periodic <em>manual</em> sampling, which cannot capture the hour-by-hour changes in dissolved oxygen, pH, temperature, and CO₂ that govern actual carbon dynamics.
+      <br/><br/>
+      This project deploys an ESP32 microcontroller with a dissolved CO₂ sensor, transmits data over WiFi to Supabase cloud every 2 minutes, and applies PSO-BiGRU and Random Forest models to generate water quality predictions, anomaly alerts, and shrimp health assessments in real time.
+    </p>
+    <div class="abstract-tags">
+      <span class="tag">IMTA</span>
+      <span class="tag">IoT / ESP32</span>
+      <span class="tag">CO₂ Modeling</span>
+      <span class="tag">Life Cycle Assessment</span>
+      <span class="tag">PSO-BiGRU</span>
+      <span class="tag">Random Forest</span>
+      <span class="tag">Carbon Sequestration</span>
+      <span class="tag">Supabase</span>
+    </div>
+  </div>
+
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-num">260<sup>M</sup></div>
+      <div class="stat-label">Tonnes CO₂ eq. from shrimp farming annually</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num">10–30<sup>%</sup></div>
+      <div class="stat-label">Emissions offset by seaweed sequestration</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num">2<sup>min</sup></div>
+      <div class="stat-label">Data upload interval to cloud (Supabase)</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num">60–65<sup>%</sup></div>
+      <div class="stat-label">Of emissions from feed + electricity</div>
+</section>
+
+<div class="divider container"></div>
+
+<!-- ARCHITECTURE -->
+<section id="arch">
+  <div class="section-label">03 — System</div>
+  <h2>Five-layer <em>architecture</em></h2>
+  <div class="arch-layers">
+    <div class="arch-layer">
+      <div class="arch-num">L1</div>
+      <div class="arch-content">
+        <h4><span class="arch-icon">🌊</span>Sensor — IMTA Pond</h4>
+        <p>Temperature, pH, dissolved oxygen, CO₂ (ppm), and salinity sensors deployed in a shared shrimp–seaweed pond. Together they determine carbonate equilibrium, photosynthesis rate, and respiration flux.</p>
+      </div>
+    </div>
+    <div class="arch-layer">
+      <div class="arch-num">L2</div>
+      <div class="arch-content">
+        <h4><span class="arch-icon">⚡</span>Edge — ESP32</h4>
+        <p>Microcontroller reads CO₂ via UART (UART2: RX=16, TX=17) at 9600 baud. Buffers data locally on SD card, retries failed uploads up to 3×, and posts to cloud every 2 minutes.</p>
+      </div>
+    </div>
+    <div class="arch-layer">
+      <div class="arch-num">L3</div>
+      <div class="arch-content">
+        <h4><span class="arch-icon">☁️</span>Cloud — Supabase (PostgreSQL)</h4>
+        <p>Each record stores timestamp + dissolved_co2 reading. Schema-flexible, so derived fields (respiration estimates, LCA outputs) can be added as the pipeline matures.</p>
+      </div>
+    </div>
+    <div class="arch-layer">
+      <div class="arch-num">L4</div>
+      <div class="arch-content">
+        <h4><span class="arch-icon">🤖</span>Analytics — PSO-BiGRU + Random Forest</h4>
+        <p>BiGRU captures temporal patterns in both directions; Random Forest provides feature rankings (Feed Rate, DO, Temperature dominate shrimp-side; Chlorophyll-a, Daylight Hours for seaweed). Ensemble weighted by inverse RMSE.</p>
+      </div>
+    </div>
+    <div class="arch-layer">
+      <div class="arch-num">L5</div>
+      <div class="arch-content">
+        <h4><span class="arch-icon">📊</span>Dashboard — Live Web Interface</h4>
+        <p>Web-based so farmers access from any device. Shows live sensor readouts, CO₂ flux trends, PSO-BiGRU 7-day forecasts, anomaly alerts, and continuous LCA carbon balance.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider container"></div>
+
+<!-- FIELD VIDEOS -->
+<section id="demo">
+  <div class="section-label">04 — Field Demo</div>
+  <h2>Deployment <em>in action</em></h2>
+  <p style="color:var(--text-muted);font-size:0.9rem;margin-bottom:2rem;font-weight:300;">Three stages of the ESP32 setup recorded at the aquaculture site.</p>
+
+  <div class="video-grid">
+    <div class="video-card">
+      <iframe src="1.mp4" allowfullscreen title="Assembling the Enclosure"></iframe>
+      <div class="video-info">
+        <div class="video-num">VID · 01</div>
+        <h3>Assembling the Enclosure</h3>
+        <p>ESP32 sensor unit placed inside the waterproof box, wiring and SD card inserted.</p>
+      </div>
+    </div>
+
+    <div class="video-card">
+      <iframe src="3.mp4" allowfullscreen title="UV Protection Wrap"></iframe>
+      <div class="video-info">
+        <div class="video-num">VID · 02</div>
+        <h3>UV Protection Wrap</h3>
+        <p>Covering the enclosure with a plastic sack to shield electronics from direct sunlight.</p>
+      </div>
+    </div>
+
+    <div class="video-card">
+      <iframe src="2.mp4" allowfullscreen title="Pond Deployment"></iframe>
+      <div class="video-info">
+        <div class="video-num">VID · 03</div>
+        <h3>Pond Deployment</h3>
+        <p>Sensor unit lowered into the shrimp–seaweed IMTA pond to begin live CO₂ data collection.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider container"></div>
+
+<!-- PHOTOS -->
+<section id="photos">
+  <div class="section-label">05 — Documentation</div>
+  <h2>Setup & <em>Results</em></h2>
+  <p style="color:var(--text-muted);font-size:0.9rem;margin-bottom:2rem;font-weight:300;">Click any image to expand. Hover for description.</p>
+
+  <div class="photo-grid">
+    <div class="photo-card">
+      <img src="1.png" alt="ESP32 Box Setup" loading="lazy" />
+      <div class="photo-overlay">
+        <span>PHOTO · 01</span>
+        <p>ESP32 enclosure — waterproof box with CO₂ sensor and SD module.</p>
+      </div>
+    </div>
+    <div class="photo-card">
+      <img src="2.png" alt="Team at site with geotag" loading="lazy" />
+      <div class="photo-overlay">
+        <span>PHOTO · 02</span>
+        <p>Team at the aquaculture site — geotagged deployment record.</p>
+      </div>
+    </div>
+    <div class="photo-card">
+      <img src="3.png" alt="CO2 trend data" loading="lazy" />
+      <div class="photo-overlay">
+        <span>PHOTO · 03</span>
+        <p>CO₂ trend observed after deployment — diurnal cycle visible.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider container"></div>
+
+<!-- ESP CODE -->
+<section id="code">
+  <div class="section-label">06 — Firmware</div>
+  <h2>ESP32 <em>source code</em></h2>
+  <p style="color:var(--text-muted);font-size:0.9rem;margin-bottom:2rem;font-weight:300;">Arduino C++ running on the edge device. Reads CO₂ via UART, buffers to SD, posts to Supabase REST API.</p>
+
+  <div class="code-header">
+    <div class="code-dots"><i></i><i></i><i></i></div>
+    <span>esp32_co2_monitor.ino</span>
+  </div>
+  <div class="code-block">
+    <pre id="code-content"></pre>
+  </div>
+</section>
+
+<div class="divider container"></div>
+
+
+<!-- FOOTER -->
+<footer>
+  <p>© 2025 Fr. CRCE — Major Project · <span>IoT CO₂ Monitoring & IMTA Aquaculture</span></p>
+</footer>
+
+<!-- LIGHTBOX -->
+<div class="lightbox" id="lightbox" onclick="closeLightbox()">
+  <span class="lightbox-close">✕ close</span>
+  <img id="lightbox-img" src="" alt="" />
+</div>
+
+<script>
+  // ── LIGHTBOX ──
+  function openLightbox(src) {
+    document.getElementById('lightbox-img').src = src;
+    document.getElementById('lightbox').classList.add('open');
+  }
+  function closeLightbox() {
+    document.getElementById('lightbox').classList.remove('open');
+  }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeLightbox(); });
+
+  // ── ARCH LAYER SCROLL ANIMATION ──
+  const layers = document.querySelectorAll('.arch-layer');
+  const obs = new IntersectionObserver(entries => {
+    entries.forEach((e, i) => {
+      if (e.isIntersecting) {
+        setTimeout(() => e.target.classList.add('visible'), i * 120);
+      }
+    });
+  }, { threshold: 0.15 });
+  layers.forEach(l => obs.observe(l));
+
+  // ── CODE SYNTAX HIGHLIGHT (simple) ──
+  const raw = `#include <WiFi.h>
+#include <HTTPClient.h>
+#include <SPI.h>
+#include <SD.h>
+#include <time.h>
+
+// ── WIFI + SUPABASE ──
+const char* ssid     = "GAURI AQUAFARMS";
+const char* password = "Rishi@1998";
+const char* url      = "https://mpacyxzqxuswudhvpkgz.supabase.co/rest/v1/esp_data";
+const char* apiKey   = "eyJhbGci...";   // JWT truncated
+
+// ── SD CARD ──
+#define SD_CS 5
+
+// ── CO2 SENSOR (UART2) ──
+#define RXD2 16
+#define TXD2 17
+HardwareSerial co2Serial(2);
+String buffer;
+
+#define MAX_RETRIES        3
+#define DATA_SEND_INTERVAL 120000   // 2 minutes
+
+int  latestCO2       = 0;
+bool newDataAvailable = false;
+
+// ── getTimestamp ──
+String getTimestamp() {
+  struct tm timeinfo;
+  if (!getLocalTime(&timeinfo)) return "TIME_FAIL";
+  char buf[25];
+  strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M:%S", &timeinfo);
+  return String(buf);
+}
+
+// ── sendToDB ──
+bool sendToDB(int co2) {
+  HTTPClient http;
+  if (!http.begin(url)) return false;
+  http.addHeader("Content-Type",  "application/json");
+  http.addHeader("apikey",        apiKey);
+  http.addHeader("Authorization", "Bearer " + String(apiKey));
+  http.addHeader("Prefer",        "return=minimal");
+  String payload = "{\\"dissolved_co2\\":" + String(co2) + "}";
+  int response = http.POST(payload);
+  http.end();
+  return (response == 200 || response == 201);
+}
+
+// ── sendWithRetry (blocking, 3 attempts) ──
+bool sendWithRetry(int co2) {
+  for (int i = 1; i <= MAX_RETRIES; i++) {
+    if (sendToDB(co2)) { Serial.println("✅ Sent"); return true; }
+    delay(1000);
+  }
+  Serial.println("❌ All retries failed");
+  return false;
+}
+
+// ── saveToSD ──
+void saveToSD(int co2) {
+  File file = SD.open("/data.csv", FILE_APPEND);
+  if (file) { file.println(getTimestamp() + "," + String(co2)); file.close(); }
+}
+
+// ── processData — filters noise (< 10) ──
+void processData(String data) {
+  String number = "";
+  for (int i = 0; i < data.length(); i++)
+    if (isDigit(data[i])) number += data[i];
+  int co2 = number.toInt();
+  if (co2 < 10) return;           // discard noise
+  latestCO2        = co2;
+  newDataAvailable = true;
+}
+
+// ── readSensor ──
+void readSensor() {
+  while (co2Serial.available()) {
+    char c = co2Serial.read();
+    if (c == '\\n' || c == '\\r') { processData(buffer); buffer = ""; }
+    else {
+      buffer += c;
+      if (buffer.length() > 50) buffer = "";
+    }
+  }
+}
+
+// ── setup ──
+void setup() {
+  Serial.begin(115200);
+  co2Serial.begin(9600, SERIAL_8N1, RXD2, TXD2);
+  WiFi.begin(ssid, password);
+  while (WiFi.status() != WL_CONNECTED) delay(300);
+  configTime(0, 0, "pool.ntp.org");
+  struct tm t; while (!getLocalTime(&t)) delay(500);
+  SD.begin(SD_CS);
+}
+
+// ── loop ──
+void loop() {
+  readSensor();
+  if (millis() - lastCycleStart >= DATA_SEND_INTERVAL) {
+    if (newDataAvailable) {
+      bool ok = (WiFi.status() == WL_CONNECTED) ? sendWithRetry(latestCO2) : false;
+      if (!ok) saveToSD(latestCO2);
+      newDataAvailable = false;
+    }
+    lastCycleStart = millis();
+  }
+}`;
+
+  function highlight(raw) {
+    // Tokenise so spans never nest or bleed
+    const tokens = [];
+    let i = 0;
+    while (i < raw.length) {
+      // Line comment
+      if (raw[i] === '/' && raw[i+1] === '/') {
+        let end = raw.indexOf('\n', i);
+        if (end === -1) end = raw.length;
+        tokens.push({ type: 'comment', val: raw.slice(i, end) });
+        i = end;
+        continue;
+      }
+      // String literal
+      if (raw[i] === '"') {
+        let j = i + 1;
+        while (j < raw.length && raw[j] !== '"') {
+          if (raw[j] === '\\') j++;
+          j++;
+        }
+        tokens.push({ type: 'string', val: raw.slice(i, j + 1) });
+        i = j + 1;
+        continue;
+      }
+      // Word (keyword / function / plain identifier)
+      if (/[A-Za-z_#]/.test(raw[i])) {
+        let j = i;
+        while (j < raw.length && /[\w#]/.test(raw[j])) j++;
+        const w = raw.slice(i, j);
+        const keywords = new Set(['include','define','const','char','int','bool','void','String','return','if','for','else','while','true','false','new','unsigned','long','struct','tm']);
+        const fns = new Set(['setup','loop','sendToDB','sendWithRetry','saveToSD','processData','readSensor','getTimestamp','begin','end','println','print','open','close','available','read','delay','begin','available']);
+        const type = keywords.has(w) ? 'keyword' : fns.has(w) ? 'fn' : 'plain';
+        tokens.push({ type, val: w });
+        i = j;
+        continue;
+      }
+      // Number
+      if (/\d/.test(raw[i])) {
+        let j = i;
+        while (j < raw.length && /[\d.]/.test(raw[j])) j++;
+        tokens.push({ type: 'num', val: raw.slice(i, j) });
+        i = j;
+        continue;
+      }
+      // Everything else — single char
+      tokens.push({ type: 'plain', val: raw[i] });
+      i++;
+    }
+
+    // Render — escape HTML, then wrap with spans
+    const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    const cls = { comment: 'c-comment', keyword: 'c-keyword', string: 'c-string', num: 'c-num', fn: 'c-fn', plain: '' };
+    return tokens.map(t => {
+      const e = esc(t.val);
+      return t.type === 'plain' ? e : `<span class="${cls[t.type]}">${e}</span>`;
+    }).join('');
+  }
+
+  document.getElementById('code-content').innerHTML = highlight(raw);
+</script>
+</body>
+</html>
